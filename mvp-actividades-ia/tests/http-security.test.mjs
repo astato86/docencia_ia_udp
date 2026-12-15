@@ -19,7 +19,7 @@ const postJson = (path, body, options = {}) => request(path, {
 });
 const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10) + "T23:59";
 const validRequest = (overrides = {}) => ({ request: {
-  courseId, contentIndex: 0, activityDescription: "Analizar un caso práctico del contenido seleccionado en grupos.",
+  courseId, contentIndex: 0, examQuestionCount: 3, activityDescription: "Analizar un caso práctico del contenido seleccionado en grupos.",
   activityTypeId: "tarea", modality: "Grupal", durationMinutes: null, dueDate,
   rubric: { scale: "nota", totalPoints: 20, passPercent: 60, criteriaCount: 3, levelCount: 3, guidance: "", discounts: [] },
   ...overrides,
@@ -75,6 +75,25 @@ describe("Seguridad HTTP del módulo de actividades", { skip }, () => {
     await assertSafeError(await postJson(`/api/activities/${missingId}/reuse`, body), 404);
     await assertSafeError(await postJson("/api/activities/no-es-uuid/reuse", body), 404);
     await assertSafeError(await postJson(`/api/activities/${missingId}/reuse`, { ...body, changes: "x".repeat(9000) }), 413);
+  });
+
+  test("corrector: autenticación, origen, campos, tamaño y aislamiento", async () => {
+    const path = `/api/activities/${missingId}/grade`;
+    const body = new FormData();
+    const send = (options = {}) => request(path, { method: "POST", body, ...options });
+    await assertSafeError(await send({ auth: false }), 401);
+    await assertSafeError(await send({ origin: "https://otro.example" }), 403);
+    await assertSafeError(await postJson(path, {}), 415);
+    await assertSafeError(await send(), 400);
+    body.set("submission", new Blob(["%PDF"]), "a.pdf");
+    body.set("owner", "otro");
+    await assertSafeError(await send(), 400);
+    body.delete("owner");
+    await assertSafeError(await send(), 404);
+    body.append("submission", new Blob(["%PDF"]), "b.pdf");
+    await assertSafeError(await send(), 400);
+    body.set("submission", new Blob([new Uint8Array(5 * 1024 * 1024)]), "grande.pdf");
+    await assertSafeError(await send(), 413);
   });
 
   test("importar: otro origen, formato y archivo inválidos", async () => {

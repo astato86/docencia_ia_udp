@@ -94,3 +94,33 @@ Ver [docs/recomendaciones.md](docs/recomendaciones.md).
 ## Modelos de IA
 
 El Agente de Actividades y el Agente de Rúbricas usan `anthropic/claude-haiku-5.5` (respaldo `openai/gpt-5.4-mini`), elegidos con un benchmark de 15 modelos, 321 corridas reales y dos jueces ciegos. Detalle, costos y trade-offs en [docs/informe-modelos.md](docs/informe-modelos.md). Para repetir la comparación: `cd agents && python -m benchmark.run_benchmark generate` (ver el informe, sección 7).
+
+## Corrector de entregas (revisión docente)
+
+Desde una actividad con rúbrica, abre **Corregir entrega con IA**. Sube una entrega PDF sin datos personales.
+Se usa la pauta guardada en las secciones de la actividad. Si falta una respuesta, adjunta una pauta PDF
+completa. La pauta adjunta reemplaza la guardada solo para esta corrección. Se lee texto seleccionable,
+sin OCR ni imágenes, hasta 20 páginas y 24.000 caracteres por archivo y 4 MB entre ambos.
+Verifica la anonimización antes de subirlos. Los filtros de RUT y correos no identifican todos los datos personales.
+
+La IA propone un nivel y un comentario por criterio. El servidor calcula los puntos según el porcentaje
+del nivel (sin evidencia equivale a cero). En escala de nota usa dos tramos lineales de 1 a 4 y de 4 a 7,
+con el 4 en la exigencia, y redondea a un decimal. Una exigencia de 100 % requiere revisión manual.
+En décimas entrega los puntos acumulados. Aplica los descuentos manualmente, revisa la pauta y ajusta
+la nota y los comentarios antes de aprobar y descargar el informe de texto. La descarga es local.
+El flujo no registra notas oficiales, no publica resultados y no conserva las entregas ni el borrador al salir.
+
+### Configuración y pruebas
+
+Además de DATABASE_URL y la configuración institucional existente de OpenRouter, el servidor requiere
+GRADING_AGENT_MODEL y GRADING_RISK_APPROVED=1 en .env.local solo tras autorización formal para evaluación.
+GRADING_FALLBACK_MODEL es optativo y debe estar autorizado para el mismo uso. El corrector no usa el respaldo
+general. Hay un intento por modelo y rigen los límites de generación del docente. Los registros del servidor
+incluyen modelo, tokens y costo cuando el proveedor informa esos valores, sin el texto enviado.
+
+Con el entorno Python activo, ejecuta desde mvp-actividades-ia:
+
+- `python -m unittest discover -s agents/tests -t agents -p test_grading.py` para pruebas sin consumo de IA.
+  La prueba de persistencia usa el usuario reservado de pruebas en una base de desarrollo con las migraciones aplicadas.
+- `RUN_LIVE_AGENT_TESTS=1 python -m unittest discover -s agents/tests -t agents -p test_live_grading.py`
+  para probar una suma sintética con el proveedor habilitado. Consume créditos. Nunca usa un curso real.

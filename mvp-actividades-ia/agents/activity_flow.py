@@ -12,11 +12,11 @@ import re
 import sys
 from contextlib import closing
 
-from activities import figure_commands, images, importer, logos, reuse, store, teacher_style
+from activities import grading_agent, figure_commands, images, importer, logos, reuse, store, teacher_style
 from activities.activity_agent import design_activity
 from activities.clarification_agent import ask as ask_clarifications
 from activities.agent_base import AgentFailed, OutOfScope
-from activities.guards import ValidationError, as_dict, as_uuid
+from activities.guards import ValidationError, as_dict, as_uuid, reject_unknown_keys
 from activities.image_processing import MAX_UPLOAD_BYTES
 from activities.params import (LIMITS, MODALITIES, activity_type, course_context, document_title, load_activity_types,
                                validate_generation_request, validate_rubric_params)
@@ -272,7 +272,14 @@ def export_pdf(connection, owner, payload):
     return {"filename": f"{which}-{activity['id'][:8]}.{file_format}", "pdf": base64.b64encode(content).decode("ascii")}
 
 
+def grade_submission(connection, owner, payload):
+    reject_unknown_keys(payload, {"command", "owner", "activityId", "submission", "keyPdf"}, "corrección")
+    activity = require_activity(connection, owner, payload.get("activityId"), current_format=True)
+    return grading_agent.correct(activity["document"], payload, lambda: spend_guard(connection, owner))
+
+
 COMMANDS = {
+    "grade-submission": grade_submission,
     "clarify": clarify,
     "wizard-options": wizard_options,
     "generate": generate,
@@ -317,7 +324,7 @@ def execute(database_or_input: str, raw_input: str | None = None) -> dict:
     try:
         payload = as_dict(json.loads(raw_input), "solicitud")
         command, owner = payload.get("command"), payload.get("owner")
-        if size > MAX_INPUT_BYTES and command not in ("add-image", "import-activity", "style-learn", "logo-add"):
+        if size > MAX_INPUT_BYTES and command not in ("grade-submission", "add-image", "import-activity", "style-learn", "logo-add"):
             return {"ok": False, "code": "validation", "message": "La solicitud es demasiado grande."}
         if command not in COMMANDS or not isinstance(owner, str) or not OWNER_PATTERN.match(owner):
             return {"ok": False, "code": "validation", "message": "Solicitud inválida."}

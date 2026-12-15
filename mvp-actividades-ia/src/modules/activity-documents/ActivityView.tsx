@@ -1,3 +1,4 @@
+import { GradingPanel } from "./GradingPanel";
 import Link from "next/link";
 import { EXAM_TYPES, type StoredActivity } from "../shared/activityTypes";
 import { ActivityActions } from "./ActivityActions";
@@ -34,6 +35,8 @@ export function ActivityView({ activity }: { activity: StoredActivity }) {
         <h2>Importada desde «{activity.document.importacion.archivo}»</h2>
         <ul className="detail-list">{activity.document.importacion.avisos.map((note, index) => <li key={index}>{note}</li>)}</ul>
       </section>}
+      {rubrica && <GradingPanel activityId={activity.id} title={actividad.titulo} rubric={rubrica}
+        hasKey={entregable.secciones.length > 0 && entregable.secciones.every(s => Boolean(s.pauta?.trim()))} />}
       {guiaDocente && <TeacherGuideSection guide={guiaDocente} />}
       <StudentHandoutSection activityId={activity.id} handout={entregable} objective={actividad.objetivo} number={handoutNumber}
         dueDate={actividad.fechaEntrega} exam={EXAM_TYPES.includes(actividad.tipo.id)} scale={rubrica?.escala ?? "nota"} />

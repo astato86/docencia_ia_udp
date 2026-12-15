@@ -140,13 +140,14 @@ class FlowTest(unittest.TestCase):
 
     def test_get_returns_last_rubric_params_for_prefill(self):
         created = self.generate()["data"]
-        self.assertEqual(created["rubricParams"], {"scale": "nota", "totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": "", "discounts": []})
+        self.assertEqual(created["rubricParams"], {"questionWeights": [34, 33, 33], "extraCriteria": [], "scale": "nota", "totalPoints": 30, "passPercent": 60, "criteriaCount": 3, "levelCount": 3, "guidance": "", "discounts": []})
 
     def test_regenerate_rubric_keeps_activity_and_updates_params(self):
         created = self.generate()["data"]
-        rubric = {**RUBRIC_20, "guidance": "Priorizar la argumentación."}
+        rubric = {**RUBRIC_20, "guidance": "Priorizar la argumentación.", "criteriaCount": 3,
+                  "questionWeights": [34, 33, 33], "extraCriteria": []}
         levels = [{"nombre": "Logrado", "porcentaje": 100}, {"nombre": "No logrado", "porcentaje": 0}]
-        fake = FakeLlm(rubric_json((12, 8), ("N1", "N2"), levels))
+        fake = FakeLlm(rubric_json((7, 6.5, 6.5), ("N1", "N2"), levels))
         result = self.regenerate(created["id"], rubric, fake)
         self.assertTrue(result["ok"], result)
         document = result["data"]["document"]
@@ -250,12 +251,13 @@ class FlowTest(unittest.TestCase):
         for label in ("Tabla de puntajes", "Criterio", "Pts.", "Logrado (100 %)", "Total"):
             self.assertIn(label, rubric)
 
-    def test_only_exams_have_an_answer_key_and_documents_are_validated(self):
+    def test_task_has_private_answer_key_and_documents_are_validated(self):
         activity_id = self.generate()["data"]["id"]
-        for document in ("pauta", "otro"):
-            with self.subTest(document=document):
-                result = call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id, doc=document)
-                self.assertEqual(result["code"], "validation")
+        def export(doc):
+            return call(self.database, command="export-pdf", owner=OWNER, activityId=activity_id, doc=doc)
+        self.assertIn("Priorizar por valor", pdf_text(export("pauta")))
+        self.assertNotIn("Priorizar por valor", pdf_text(export("entregable")))
+        self.assertEqual(export("otro")["code"], "validation")
 
     def test_legacy_format_is_reported_safely(self):
         activity_id = self.generate()["data"]["id"]

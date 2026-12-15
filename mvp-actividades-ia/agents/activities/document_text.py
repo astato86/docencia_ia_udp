@@ -43,7 +43,7 @@ def _docx(data: bytes) -> str:
     return "\n".join(lines)
 
 
-def extract(data: bytes) -> tuple[str, bool]:
+def extract(data: bytes, *, min_chars: int = MIN_CHARS) -> tuple[str, bool]:
     """Devuelve (texto, se_omitió_algo). El formato se decide por el contenido, no por el nombre."""
     if not data or len(data) > MAX_FILE_BYTES:
         raise ValidationError("El archivo debe pesar como máximo 5 MB.")
@@ -63,7 +63,7 @@ def extract(data: bytes) -> tuple[str, bool]:
     text = re.sub(r"(?<=\S)[ \t]{2,}", " ", text.replace("\x00", "").replace("\t", "    "))
     text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
     text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
-    if len(text) < MIN_CHARS:
+    if len(text.strip()) < min_chars:
         raise ValidationError("El archivo casi no tiene texto (¿está escaneado como imagen?). Sube la versión con texto.")
     if len(text) > MAX_CHARS:
         raise ValidationError("El archivo es demasiado largo para importarlo como una sola actividad.")

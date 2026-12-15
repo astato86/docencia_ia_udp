@@ -1,5 +1,6 @@
 """Cliente mínimo de OpenRouter (librería estándar). La clave solo vive en variables de entorno del servidor."""
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -15,7 +16,9 @@ class LlmError(RuntimeError):
 def model_for(agent_env: str) -> list[str]:
     """Modelos a intentar para un agente: el suyo y luego el de respaldo (si es distinto)."""
     primary = os.environ.get(agent_env, "").strip()
-    fallback = os.environ.get("FALLBACK_AGENT_MODEL", "").strip()
+    # Los modelos aprobados para generación no se heredan en evaluación académica.
+    fallback_env = "GRADING_FALLBACK_MODEL" if agent_env == "GRADING_AGENT_MODEL" else "FALLBACK_AGENT_MODEL"
+    fallback = os.environ.get(fallback_env, "").strip()
     models = [model for model in (primary, fallback) if model]
     if not models:
         raise LlmError(f"Falta configurar {agent_env} en .env.local")
@@ -55,6 +58,11 @@ def complete(messages: list[dict], model: str, temperature: float, max_tokens: i
         raise LlmError(f"OpenRouter HTTP {error.code} con {model}") from None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
         raise LlmError(f"OpenRouter sin respuesta válida con {model}: {type(error).__name__}") from None
+    usage = data.get("usage") if isinstance(data, dict) else None
+    if isinstance(usage, dict):
+        metrics = {k: usage[k] for k in ("prompt_tokens", "completion_tokens", "cost")
+                   if type(usage.get(k)) in (int, float)}
+        logging.getLogger("agents").info("OpenRouter %s: %s", model, metrics)
     try:
         content = data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):

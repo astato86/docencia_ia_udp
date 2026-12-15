@@ -9,7 +9,7 @@ las páginas y módulos.
 | Tipo | Componente | Responsabilidad |
 | --- | --- | --- |
 | Acción | `Button` | Acciones primarias, secundarias, peligrosas y fantasma |
-| Entrada | `Input` | Texto, número, fecha y contraseña |
+| Entrada | `Input` | Texto, número, fecha, contraseña y archivos |
 | Selección | `Select` | Selecciones simples |
 | Texto largo | `Textarea` | Descripciones y contenido editable |
 | Contenedor | `Card` | Superficies y paneles consistentes |
